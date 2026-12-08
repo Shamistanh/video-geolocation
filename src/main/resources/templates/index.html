@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#070b16">
+    <title>Video Geolocation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<!--
+    Texts are translated in the browser: data-i18n="key" sets textContent, data-i18n-html="key" sets markup.
+    Translations live in static/i18n.js; the English text below is only the fallback.
+-->
+<nav class="topbar">
+    <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+        </span>
+        <span>GeoLens</span>
+    </div>
+    <label class="lang-picker" for="lang-select">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg>
+        <span class="lang-label" data-i18n="langLabel">Response language</span>
+        <select id="lang-select" name="lang">
+            <option value="az">Azərbaycan dili</option>
+            <option value="en">English</option>
+            <option value="tr">Türkçe</option>
+            <option value="ru">Русский</option>
+            <option value="de">Deutsch</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="ar">العربية</option>
+        </select>
+    </label>
+</nav>
+
+<main class="container">
+    <header class="hero">
+        <span class="eyebrow" data-i18n="tagline">AI-powered video geolocation</span>
+        <h1 data-i18n-html="heroTitle">Find where a video<br><span class="gradient-text">was filmed.</span></h1>
+        <p class="lead" data-i18n-html="lead">Upload an MP4. We extract a frame every
+            <strong><span th:text="${frameInterval}">2</span>s</strong>, and a multimodal AI model reads the
+            signs, architecture and landmarks to estimate the location.</p>
+    </header>
+
+    <!-- Upload -->
+    <section class="card upload-card">
+        <form id="upload-form">
+            <label id="dropzone" class="dropzone" for="video-input">
+                <input type="file" id="video-input" name="file" accept="video/mp4,.mp4" required>
+                <span class="dz-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                </span>
+                <span class="dz-title" id="dz-title" data-i18n-html="dropTitle">Drop your MP4 here or <u>browse</u></span>
+                <span class="dz-hint" id="dz-hint" data-i18n="dropHint">Max 200 MB</span>
+            </label>
+
+            <div class="preview-row" id="preview-row" hidden>
+                <video id="video-preview" controls muted playsinline></video>
+                <div class="preview-side">
+                    <div class="file-name" id="file-name"></div>
+                    <div class="file-meta" id="file-meta"></div>
+                    <button type="submit" id="submit-btn" class="btn-primary">
+                        <span data-i18n="analyse">Analyse video</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <div id="progress" class="progress" hidden aria-live="polite">
+            <div class="steps">
+                <div class="step" data-step="0"><span class="dot"></span><span data-i18n="stepUpload">Uploading</span></div>
+                <div class="step" data-step="1"><span class="dot"></span><span data-i18n="stepExtract">Extracting frames</span></div>
+                <div class="step" data-step="2"><span class="dot"></span><span data-i18n="stepAi">AI analysis</span></div>
+            </div>
+            <div class="progress-bar"><span></span></div>
+            <div class="progress-text"><span class="spinner" aria-hidden="true"></span>
+                <span id="progress-label"></span><span class="elapsed" id="elapsed">0s</span></div>
+        </div>
+
+        <div id="error" class="error" hidden role="alert"></div>
+    </section>
+
+    <!-- Results -->
+    <section id="results" class="results" hidden>
+        <div class="results-grid">
+            <article class="card summary">
+                <div class="summary-top">
+                    <span class="kicker" data-i18n="predicted">Predicted location</span>
+                    <span id="confidence" class="badge">—</span>
+                </div>
+                <h2 id="headline">—</h2>
+                <p id="r-description" class="description"></p>
+
+                <div class="meter" aria-hidden="true"><span id="meter-fill"></span></div>
+
+                <dl class="facts">
+                    <div><dt data-i18n="country">Country</dt><dd id="r-country">—</dd></div>
+                    <div><dt data-i18n="city">City</dt><dd id="r-city">—</dd></div>
+                    <div><dt data-i18n="area">Area</dt><dd id="r-area">—</dd></div>
+                    <div><dt data-i18n="coordinates">Coordinates</dt><dd id="r-coords">—</dd></div>
+                </dl>
+                <div class="summary-foot">
+                    <span id="r-meta" class="muted small"></span>
+                    <button type="button" id="copy-btn" class="btn-ghost" data-i18n="copy" hidden>Copy coordinates</button>
+                </div>
+            </article>
+
+            <article class="card map-card">
+                <div id="map"></div>
+                <div id="map-empty" class="map-empty" hidden>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14m6-12v14"/></svg>
+                    <p id="map-empty-text"></p>
+                </div>
+            </article>
+        </div>
+
+        <article class="card">
+            <span class="kicker" data-i18n="reasoning">Reasoning</span>
+            <h3 data-i18n="why">Why this location?</h3>
+            <p id="r-explanation" class="explanation"></p>
+        </article>
+
+        <article class="card">
+            <span class="kicker" data-i18n="evidence">Evidence</span>
+            <h3 data-i18n="whatSaw">What the AI saw</h3>
+            <div class="evidence">
+                <div class="ev"><h4>🏛 <span data-i18n="architecture">Architecture</span></h4><div class="chips" id="e-architecture"></div></div>
+                <div class="ev"><h4>🪧 <span data-i18n="signs">Street signs</span></h4><div class="chips" id="e-signs"></div></div>
+                <div class="ev"><h4>🏪 <span data-i18n="business">Business names</span></h4><div class="chips" id="e-business"></div></div>
+                <div class="ev"><h4>📍 <span data-i18n="landmarks">Landmarks</span></h4><div class="chips" id="e-landmarks"></div></div>
+                <div class="ev"><h4>🔎 <span data-i18n="other">Other clues</span></h4><div class="chips" id="e-other"></div></div>
+                <div class="ev"><h4>🧭 <span data-i18n="alternatives">Alternatives</span></h4><div class="chips" id="e-alternatives"></div></div>
+            </div>
+        </article>
+
+        <article class="card" id="frames-card" hidden>
+            <span class="kicker" data-i18n="frames">Frames</span>
+            <h3 data-i18n="sampled">Sampled frames</h3>
+            <p class="muted small" data-i18n="capturedNote">Captured in your browser at the same interval.</p>
+            <div id="frames" class="frames"></div>
+        </article>
+    </section>
+</main>
+
+<div id="lightbox" class="lightbox" hidden><img alt=""></div>
+
+<script th:inline="javascript">
+    window.APP_CONFIG = {
+        mapsEnabled: /*[[${mapsEnabled}]]*/ false,
+        mapId: /*[[${mapId}]]*/ 'DEMO_MAP_ID',
+        frameInterval: /*[[${frameInterval}]]*/ 2
+    };
+</script>
+<script th:src="@{/i18n.js}"></script>
+<script th:src="@{/app.js}"></script>
+<!-- Google Maps JavaScript API, loaded only when an API key is configured -->
+<script th:if="${mapsEnabled}" async
+        th:src="@{https://maps.googleapis.com/maps/api/js(key=${mapsApiKey},v='weekly',libraries='marker',loading='async',callback='onGoogleMapsLoaded')}"></script>
+</body>
+</html>
